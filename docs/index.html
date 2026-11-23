@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Vesting Vault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eef2f6;
+    --surface: #ffffff;
+    --ink: #14213d;
+    --tide: #1f7a8c;
+    --amber: #b9740f;
+    --slate: #5b6b82;
+    --line: #d5dde8;
+    --warn: #a4400f;
+    --display: "Bricolage Grotesque", system-ui, sans-serif;
+    --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1726;
+      --surface: #16233a;
+      --ink: #e8eef7;
+      --tide: #4cc3d9;
+      --amber: #f2b24c;
+      --slate: #8fa3bd;
+      --line: #263856;
+      --warn: #f0a27a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 1rem/1.55 var(--body); }
+  main { max-width: 920px; margin: 0 auto; padding: 28px 18px 72px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; border-radius: 4px; }
+
+  .top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  h1 { font: 800 1.35rem/1.2 var(--display); margin: 0 0 6px; letter-spacing: -.01em; }
+  .lede { margin: 0; color: var(--slate); max-width: 46ch; }
+
+  .btn { font: 600 .95rem var(--body); padding: 10px 18px; border-radius: 999px; border: 0; background: var(--ink); color: var(--bg); cursor: pointer; }
+  .btn:hover:not(:disabled) { opacity: .88; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
+  .btn.small { padding: 6px 12px; font-size: .85rem; }
+
+  /* ---------- hero: the simulator ---------- */
+  .hero { margin-top: 36px; }
+  .bigrow { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .big { font: 800 clamp(3rem, 12vw, 7.5rem)/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; word-break: break-all; }
+  .bigcap { font: 500 1.1rem var(--body); color: var(--slate); }
+  .simstatus { margin: 10px 0 18px; font-size: 1.05rem; min-height: 1.6em; }
+
+  .chartwrap { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 8px 4px; }
+  svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart text { font: 500 12px var(--body); fill: var(--slate); }
+  .chart .grid { stroke: var(--line); stroke-width: 1; }
+  .chart .curve { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
+  .chart .vested { fill: var(--tide); opacity: .88; }
+  .chart .cliffline { stroke: var(--amber); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .chart .cliffTxt { fill: var(--amber); font-weight: 600; }
+  .chart .nowline { stroke: var(--ink); stroke-width: 1.5; }
+  .chart .nowdot { fill: var(--surface); stroke: var(--ink); stroke-width: 3; }
+  .chart .nowTxt { fill: var(--ink); font-weight: 600; }
+
+  .scrub { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; margin: 14px 0 6px; }
+  .scrub label { grid-column: 1 / -1; font-weight: 600; }
+  .scrub input[type=range] { width: 100%; accent-color: var(--tide); height: 28px; }
+  .scrub output { font: 600 1rem var(--display); min-width: 7ch; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-top: 18px; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 150px; }
+  .field label { font-size: .88rem; color: var(--slate); }
+  input[type=text], input[type=number] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; width: 100%; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+  /* ---------- dashboard ---------- */
+  .dash { margin-top: 64px; padding-top: 28px; border-top: 2px solid var(--ink); }
+  h2 { font: 800 1.6rem/1.2 var(--display); margin: 0 0 6px; letter-spacing: -.01em; }
+  .dash > p { margin: 0 0 18px; color: var(--slate); max-width: 56ch; }
+  .formrow { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .formrow .field { flex: 1 1 280px; }
+  .status { min-height: 1.5em; margin: 14px 0 0; color: var(--slate); word-break: break-word; }
+  .status.err { color: var(--warn); font-weight: 500; }
+
+  .empty { margin-top: 22px; padding: 22px; border: 1.5px dashed var(--line); border-radius: 14px; color: var(--slate); }
+  .empty strong { color: var(--ink); display: block; margin-bottom: 4px; font-family: var(--display); font-size: 1.1rem; }
+
+  .sched { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 22px; }
+  .shead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .shead h3 { font: 800 1.2rem var(--display); margin: 0; }
+  .chip { font: 600 .82rem var(--body); padding: 3px 11px; border-radius: 999px; border: 1.5px solid var(--slate); color: var(--slate); }
+  .chip.live { border-color: var(--tide); color: var(--tide); }
+  .chip.done { background: var(--tide); border-color: var(--tide); color: var(--surface); }
+  .chip.stop { border-color: var(--warn); color: var(--warn); }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 34px; margin-bottom: 10px; }
+  .stat .k { font-size: .88rem; color: var(--slate); }
+  .stat .v { font: 800 clamp(1.6rem, 5vw, 2.4rem)/1.1 var(--display); font-variant-numeric: tabular-nums; word-break: break-all; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 18px; margin: 14px 0; }
+  .facts dt { font-size: .85rem; color: var(--slate); }
+  .facts dd { margin: 0; font-weight: 600; }
+  .claim { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .claim small { color: var(--slate); max-width: 44ch; }
+
+  footer { margin-top: 56px; color: var(--slate); font-size: .9rem; }
+  footer a { color: var(--tide); }
+
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div>
+      <h1>Token Vesting Vault</h1>
+      <p class="lede">Tokens unlock over time instead of all at once. Drag the slider to see how much is unlocked at any moment.</p>
+    </div>
+    <button id="connect" class="btn">Connect wallet</button>
+  </header>
+
+  <section class="hero" aria-labelledby="simtitle">
+    <h2 id="simtitle" class="sr">Schedule simulator</h2>
+    <div class="bigrow">
+      <div id="big" class="big" aria-live="polite">0</div>
+      <div id="bigcap" class="bigcap"></div>
+    </div>
+    <p id="simstatus" class="simstatus"></p>
+
+    <div class="chartwrap">
+      <svg id="simchart" class="chart" viewBox="0 0 800 280" role="img" aria-label="Chart of tokens unlocked over time"></svg>
+    </div>
+
+    <div class="scrub">
+      <label for="simnow">Time since start</label>
+      <input id="simnow" type="range" min="0" max="57.6" step="0.1" value="18">
+      <output id="simnowout" for="simnow"></output>
+    </div>
+
+    <div class="presets" role="group" aria-label="Example schedules">
+      <button class="btn ghost small" data-preset="12,48">12-month cliff, 48 months total</button>
+      <button class="btn ghost small" data-preset="0,12">No cliff, 12 months</button>
+      <button class="btn ghost small" data-preset="6,6">Cliff equals duration</button>
+    </div>
+
+    <div class="controls">
+      <div class="field"><label for="simtotal">Tokens promised</label><input id="simtotal" type="number" min="1" step="1" value="1000000"></div>
+      <div class="field"><label for="simcliff">Cliff (months)</label><input id="simcliff" type="number" min="0" step="1" value="12"></div>
+      <div class="field"><label for="simdur">Duration (months)</label><input id="simdur" type="number" min="1" step="1" value="48"></div>
+    </div>
+  </section>
+
+  <section class="dash" aria-labelledby="dashtitle">
+    <h2 id="dashtitle">Your schedules</h2>
+    <p>Connect MetaMask, paste the address of the deployed vault, and see what is unlocked and what you can claim.</p>
+    <div class="formrow">
+      <div class="field"><label for="addr">Vault contract address</label><input id="addr" type="text" placeholder="0x..." autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label for="who">Beneficiary (empty means your wallet)</label><input id="who" type="text" placeholder="0x..." autocomplete="off" spellcheck="false"></div>
+      <button id="load" class="btn">Load schedules</button>
+    </div>
+    <p id="status" class="status" role="status"></p>
+    <div id="list">
+      <div class="empty"><strong>Nothing loaded yet</strong>Paste a vault address above and press Load schedules. Your unlocked and claimable tokens will tick up here in real time.</div>
+    </div>
+  </section>
+
+  <footer>
+    Built for the VestingVault contract in <a href="https://github.com/abdrskva/token-vesting-vault">github.com/abdrskva/token-vesting-vault</a>. In the simulator one month equals 30 days.
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var SEC_MONTH = 2592000; // 30 days
+  var REDUCE = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = "http://www.w3.org/2000/svg";
+
+  /* ---------------- formula (identical to the contract) ---------------- */
+  // t = seconds since start (BigInt, may be negative). Multiply before dividing, round down.
+  function vestedAt(total, cliff, dur, t) {
+    if (t < cliff) return 0n;
+    if (t >= dur) return total;
+    return (total * t) / dur;
+  }
+
+  /* ---------------- number formatting ---------------- */
+  function group(s) { return s.replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function fmtUnits(v, decimals, maxFrac) {
+    var s = (window.ethers && decimals > 0) ? ethers.formatUnits(v, decimals) : v.toString();
+    var p = s.split(".");
+    var f = (p[1] || "").slice(0, maxFrac == null ? 4 : maxFrac).replace(/0+$/, "");
+    return f ? group(p[0]) + "." + f : group(p[0]);
+  }
+  function pct(v, total) {
+    if (total === 0n) return "0.00";
+    return (Number((v * 10000n) / total) / 100).toFixed(2);
+  }
+
+  /* ---------------- the chart ---------------- */
+  var uid = 0;
+  // o: { cliff, dur (seconds, Number), now (seconds since start, Number), labels: [{t, text}], animate }
+  function drawChart(svg, o) {
+    uid++;
+    var W = 800, H = 280, L = 44, R = 16, T = 22, B = 38;
+    var dur = o.dur, cliff = o.cliff, xMax = dur * 1.2;
+    function X(t) { return L + (Math.min(Math.max(t, 0), xMax) / xMax) * (W - L - R); }
+    function Y(f) { return H - B - f * (H - T - B); }
+    function fr(t) { return t < cliff ? 0 : (t >= dur ? 1 : t / dur); }
+
+    var pts = [[0, 0], [cliff, 0], [cliff, fr(cliff)], [dur, 1], [xMax, 1]];
+    function pathOf(a) {
+      return a.map(function (p, i) { return (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); }).join(" ");
+    }
+    function areaOf(a) {
+      if (!a.length) return "";
+      var last = a[a.length - 1], first = a[0];
+      return pathOf(a) + " L" + X(last[0]).toFixed(1) + " " + Y(0).toFixed(1) + " L" + X(first[0]).toFixed(1) + " " + Y(0).toFixed(1) + " Z";
+    }
+    function clip(a, tNow) {
+      var out = [];
+      for (var i = 0; i < a.length; i++) {
+        var p = a[i];
+        if (p[0] <= tNow) { out.push(p); continue; }
+        var prev = a[i - 1];
+        if (prev && prev[0] < tNow) {
+          out.push([tNow, prev[1] + (p[1] - prev[1]) * (tNow - prev[0]) / (p[0] - prev[0])]);
+        }
+        break;
+      }
+      return out;
+    }
+
+    var h = "";
+    h += '<defs><pattern id="hatch' + uid + '" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+         '<line x1="0" y1="0" x2="0" y2="7" stroke="var(--slate)" stroke-width="1.6" opacity=".38"/></pattern></defs>';
+    [0, 0.5, 1].forEach(function (f) {
+      h += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(f) + '" y2="' + Y(f) + '"/>';
+      h += '<text x="' + (L - 8) + '" y="' + (Y(f) + 4) + '" text-anchor="end">' + Math.round(f * 100) + '%</text>';
+    });
+    h += '<path d="' + areaOf(pts) + '" fill="url(#hatch' + uid + ')"/>';
+    if (o.now > 0) h += '<path class="vested" d="' + areaOf(clip(pts, o.now)) + '"/>';
+    h += '<path class="curve" d="' + pathOf(pts) + '"/>';
+
+    if (cliff > 0) {
+      h += '<line class="cliffline" x1="' + X(cliff) + '" x2="' + X(cliff) + '" y1="' + Y(0) + '" y2="' + (T - 6) + '"/>';
+      h += '<text class="cliffTxt" x="' + (X(cliff) + 6) + '" y="' + (T + 4) + '">cliff</text>';
+    }
+    if (o.now >= 0) {
+      var nx = X(o.now), ny = Y(fr(Math.min(o.now, xMax)));
+      h += '<line class="nowline" x1="' + nx + '" x2="' + nx + '" y1="' + Y(0) + '" y2="' + (T - 6) + '"/>';
+      h += '<circle class="nowdot" cx="' + nx + '" cy="' + ny + '" r="6"/>';
+      var anchorEnd = nx > W - 70;
+      h += '<text class="nowTxt" x="' + (anchorEnd ? nx - 6 : nx + 6) + '" y="' + (T - 8) + '" text-anchor="' + (anchorEnd ? "end" : "start") + '">now</text>';
+    }
+    var lastX = -999;
+    (o.labels || []).forEach(function (lb, i) {
+      var x = X(lb.t);
+      if (i > 0 && x - lastX < 96) return;
+      lastX = x;
+      h += '<text x="' + x + '" y="' + (H - 12) + '" text-anchor="' + (i === 0 ? "start" : "middle") + '">' + lb.text + '</text>';
+    });
+    svg.innerHTML = h;
+
+    if (o.animate && !REDUCE) {
+      var c = svg.querySelector(".curve");
+      var len = c.getTotalLength();
+      c.style.strokeDasharray = len;
+      c.style.strokeDashoffset = len;
+      c.getBoundingClientRect();
+      c.style.transition = "stroke-dashoffset 1.4s ease-out";
+      c.style.strokeDashoffset = 0;
+    }
+  }
+
+  /* ---------------- simulator (works with no wallet) ---------------- */
+  var firstDraw = true;
+  function simUpdate() {
+    var total = Math.floor(parseFloat($("simtotal").value));
+    var cliffM = parseFloat($("simcliff").value);
+    var durM = parseFloat($("simdur").value);
+    if (!(total >= 1) || !(durM >= 1) || !(cliffM >= 0)) return;
+    if (cliffM > durM) { cliffM = durM; $("simcliff").value = durM; }
+
+    var slider = $("simnow");
+    var maxM = durM * 1.2;
+    slider.max = maxM.toFixed(2);
+    var nowM = Math.min(parseFloat(slider.value), maxM);
+
+    var dur = Math.round(durM * SEC_MONTH), cliff = Math.round(cliffM * SEC_MONTH), t = Math.round(nowM * SEC_MONTH);
+    var vested = vestedAt(BigInt(total), BigInt(cliff), BigInt(dur), BigInt(t));
+
+    $("big").textContent = vested.toLocaleString("en-US");
+    $("bigcap").textContent = "of " + total.toLocaleString("en-US") + " tokens unlocked (" + pct(vested, BigInt(total)) + "%)";
+    $("simnowout").textContent = "month " + nowM.toFixed(1);
+
+    var msg;
+    if (t < cliff) msg = "Still in the cliff. Nothing can be claimed until month " + cliffM + ".";
+    else if (t >= dur) msg = "Fully unlocked. All tokens can be claimed.";
+    else if (cliffM > 0 && t - cliff < SEC_MONTH * 0.5 && vested > 0n) msg = "The cliff just ended, so the part earned so far unlocked at once.";
+    else msg = "Unlocking in a straight line until month " + durM + ".";
+    $("simstatus").textContent = msg;
+
+    var labels = [{ t: 0, text: "start" }];
+    if (cliffM > 0 && cliffM < durM) labels.push({ t: cliff, text: "month " + cliffM });
+    labels.push({ t: dur, text: "month " + durM });
+    drawChart($("simchart"), { cliff: cliff, dur: dur, now: t, labels: labels, animate: firstDraw });
+    firstDraw = false;
+  }
+  ["simtotal", "simcliff", "simdur", "simnow"].forEach(function (id) { $(id).addEventListener("input", simUpdate); });
+  document.querySelectorAll("[data-preset]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var p = b.getAttribute("data-preset").split(",");
+      $("simcliff").value = p[0];
+      $("simdur").value = p[1];
+      $("simnow").value = (parseFloat(p[1]) * 0.4).toFixed(1);
+      simUpdate();
+    });
+  });
+  simUpdate();
+
+  /* ---------------- wallet + on-chain schedules ---------------- */
+  var VAULT_ABI = [
+    "function token() view returns (address)",
+    "function schedulesOf(address) view returns (uint256[])",
+    "function schedules(uint256) view returns (address beneficiary, uint256 total, uint256 released, uint64 start, uint64 cliff, uint64 duration, uint64 revokedAt, bool revocable, bool revoked)",
+    "function releasable(uint256) view returns (uint256)",
+    "function release(uint256)"
+  ];
+  var ERC20_ABI = ["function symbol() view returns (string)", "function decimals() view returns (uint8)"];
+  var SEPOLIA_HEX = "0xaa36a7";
+
+  var provider = null, signer = null, account = null;
+  var tickers = [];
+
+  try { var saved = localStorage.getItem("vv_addr"); if (saved) $("addr").value = saved; } catch (e) {}
+
+  function setStatus(msg, isErr) {
+    var el = $("status");
+    el.textContent = msg || "";
+    el.className = "status" + (isErr ? " err" : "");
+  }
+  function short(a) { return a.slice(0, 6) + "…" + a.slice(-4); }
+  function dateOf(sec) { return new Date(Number(sec) * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); }
+
+  async function connect() {
+    if (!window.ethereum) { setStatus("MetaMask was not found in this browser. Install the MetaMask extension and reload the page.", true); return false; }
+    if (!window.ethers) { setStatus("The wallet library did not load. Check your connection and reload the page.", true); return false; }
+    try {
+      provider = new ethers.BrowserProvider(window.ethereum);
+      await provider.send("eth_requestAccounts", []);
+      try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: SEPOLIA_HEX }] }); } catch (e) {}
+      provider = new ethers.BrowserProvider(window.ethereum);
+      signer = await provider.getSigner();
+      account = await signer.getAddress();
+      $("connect").textContent = short(account);
+      setStatus("Wallet connected.");
+      return true;
+    } catch (e) {
+      setStatus("The wallet was not connected: " + (e.shortMessage || e.message), true);
+      return false;
+    }
+  }
+
+  async function load() {
+    if (!provider && !(await connect())) return;
+    var addr = $("addr").value.trim();
+    if (!ethers.isAddress(addr)) { setStatus("That is not a valid contract address. It should start with 0x and have 42 characters.", true); return; }
+    var who = $("who").value.trim() || account;
+    if (!ethers.isAddress(who)) { setStatus("The beneficiary address is not valid.", true); return; }
+    try { localStorage.setItem("vv_addr", addr); } catch (e) {}
+
+    tickers = [];
+    $("list").innerHTML = "";
+    setStatus("Loading schedules…");
+    try {
+      var vault = new ethers.Contract(addr, VAULT_ABI, signer);
+      var tokenAddr = await vault.token();
+      var token = new ethers.Contract(tokenAddr, ERC20_ABI, provider);
+      var meta = await Promise.all([token.symbol(), token.decimals()]);
+      var symbol = meta[0], decimals = Number(meta[1]);
+      var ids = await vault.schedulesOf(who);
+
+      if (ids.length === 0) {
+        $("list").innerHTML = '<div class="empty"><strong>No schedules for this address</strong>Ask the vault owner to create a schedule for ' + short(who) + ', or check that you are on the right network.</div>';
+        setStatus("");
+        return;
+      }
+      for (var i = 0; i < ids.length; i++) {
+        var s = await vault.schedules(ids[i]);
+        var rel = await vault.releasable(ids[i]);
+        buildCard(vault, ids[i], s, rel, symbol, decimals);
+      }
+      setStatus("Showing " + ids.length + " schedule" + (ids.length > 1 ? "s" : "") + " for " + short(who) + ".");
+      tickAll();
+    } catch (e) {
+      setStatus("Could not read the vault. Check the address and that your wallet is on the network where it was deployed. Details: " + (e.shortMessage || e.message), true);
+    }
+  }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function stat(k) {
+    var d = el("div", "stat");
+    d.appendChild(el("div", "k", k));
+    var v = el("div", "v", "0");
+    d.appendChild(v);
+    return { box: d, val: v };
+  }
+  function fact(dl, k, v) {
+    var w = el("div");
+    w.appendChild(el("dt", null, k));
+    w.appendChild(el("dd", null, v));
+    dl.appendChild(w);
+  }
+
+  function buildCard(vault, id, s, rel, symbol, decimals) {
+    var card = el("article", "sched");
+    var head = el("div", "shead");
+    head.appendChild(el("h3", null, "Schedule #" + id.toString()));
+    var chip = el("span", "chip", "");
+    head.appendChild(chip);
+    card.appendChild(head);
+
+    var stats = el("div", "stats");
+    var sUnlocked = stat("Unlocked so far (" + symbol + ")");
+    var sClaim = stat("Ready to claim (" + symbol + ")");
+    stats.appendChild(sUnlocked.box);
+    stats.appendChild(sClaim.box);
+    card.appendChild(stats);
+
+    var wrap = el("div", "chartwrap");
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "chart");
+    svg.setAttribute("viewBox", "0 0 800 280");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Unlock chart for schedule " + id.toString());
+    wrap.appendChild(svg);
+    card.appendChild(wrap);
+
+    var dl = el("dl", "facts");
+    fact(dl, "Total promised", fmtUnits(s.total, decimals) + " " + symbol);
+    fact(dl, "Already paid out", fmtUnits(s.released, decimals) + " " + symbol);
+    fact(dl, "Starts", dateOf(s.start));
+    fact(dl, "Cliff ends", dateOf(s.start + s.cliff));
+    fact(dl, "Fully unlocked", dateOf(s.start + s.duration));
+    fact(dl, "Owner can revoke", s.revocable ? "Yes" : "No");
+    fact(dl, "Beneficiary", short(s.beneficiary));
+    card.appendChild(dl);
+
+    var claim = el("div", "claim");
+    var btn = el("button", "btn", "Release tokens");
+    btn.disabled = rel === 0n;
+    btn.addEventListener("click", async function () {
+      btn.disabled = true;
+      try {
+        setStatus("Confirm the transaction in MetaMask.");
+        var tx = await vault.release(id);
+        setStatus("Transaction sent. Waiting for it to be confirmed.");
+        await tx.wait();
+        setStatus("Released. Refreshing your schedules.");
+        await load();
+      } catch (e) {
+        setStatus("The release did not go through: " + (e.shortMessage || e.message), true);
+        btn.disabled = false;
+      }
+    });
+    claim.appendChild(btn);
+    claim.appendChild(el("small", null, "Anyone can press this button, but the tokens always go to the beneficiary."));
+    card.appendChild(claim);
+    $("list").appendChild(card);
+
+    var durN = Number(s.duration), cliffN = Number(s.cliff);
+    var labels = [{ t: 0, text: dateOf(s.start) }];
+    if (cliffN > 0 && cliffN < durN) labels.push({ t: cliffN, text: dateOf(s.start + s.cliff) });
+    labels.push({ t: durN, text: dateOf(s.start + s.duration) });
+
+    var first = true;
+    tickers.push(function () {
+      var nowS = BigInt(Math.floor(Date.now() / 1000));
+      var tBig = (s.revoked ? s.revokedAt : nowS) - s.start;
+      var v = vestedAt(s.total, s.cliff, s.duration, tBig);
+      var claimable = v > s.released ? v - s.released : 0n;
+      sUnlocked.val.textContent = fmtUnits(v, decimals, 4);
+      sClaim.val.textContent = fmtUnits(claimable, decimals, 4);
+
+      var label, cls = "chip";
+      if (s.revoked) { label = "Revoked"; cls += " stop"; }
+      else if (tBig < 0n) { label = "Not started"; }
+      else if (tBig < s.cliff) { label = "In cliff"; }
+      else if (tBig >= s.duration) { label = "Fully unlocked"; cls += " done"; }
+      else { label = "Unlocking"; cls += " live"; }
+      chip.textContent = label;
+      chip.className = cls;
+
+      drawChart(svg, { cliff: cliffN, dur: durN, now: Number(tBig), labels: labels, animate: false });
+    });
+  }
+
+  function tickAll() { tickers.forEach(function (f) { f(); }); }
+  setInterval(function () {
+    // Redraw only while the page is visible, so the page stays light.
+    if (!document.hidden) tickers.forEach(function (f) { f(); });
+  }, 1000);
+
+  $("connect").addEventListener("click", connect);
+  $("load").addEventListener("click", load);
+  if (window.ethereum && window.ethereum.on) {
+    window.ethereum.on("accountsChanged", function () { location.reload(); });
+    window.ethereum.on("chainChanged", function () { location.reload(); });
+  }
+})();
+</script>
+</body>
+</html>
