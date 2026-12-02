@@ -87,3 +87,15 @@ Coverage result for `src/VestingVault.sol`: 100% lines (72/72), 98.78% statement
 ## License
 
 MIT
+
+## Live demo
+
+- Dashboard (schedule simulator and beneficiary view): https://abdrskva.github.io/token-vesting-vault/
+- Deployed on the Sepolia testnet (connect MetaMask to Sepolia to use the dashboard):
+
+| Contract | Address |
+|---|---|
+| VestingVault | [0x2Bd762F5083cB2D8Dc14C38644c389e61230b297](https://sepolia.etherscan.io/address/0x2Bd762F5083cB2D8Dc14C38644c389e61230b297) |
+| Test token (mock ERC-20 with `mint`, same as `MockToken` in the tests) | [0x1645Bc7C9511FaeF68D1F87101d33081e4b6f99b](https://sepolia.etherscan.io/address/0x1645Bc7C9511FaeF68D1F87101d33081e4b6f99b) |
+
+The dashboard reads schedules straight from the vault and calls `release`, so everything you see comes from the contract on chain.
