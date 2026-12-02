@@ -44,7 +44,7 @@ Typical real-world setup: **12-month cliff + 48 months total** (`cliff = 365 day
 ## Run the tests
 
 ```bash
-forge install OpenZeppelin/openzeppelin-contracts foundry-rs/forge-std --no-commit
+forge install OpenZeppelin/openzeppelin-contracts foundry-rs/forge-std
 forge test -vvv
 forge coverage
 ```
